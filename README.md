@@ -1,5 +1,7 @@
 # Oh My Speakout
 
+English | [简体中文](README.zh-CN.md)
+
 Oh My Speakout reads notes aloud in Obsidian. Speak a whole note, a selection or marked passages, pause, stop and skip between sentences, and follow along as the sentence being spoken is highlighted.
 
 By default it uses the system text-to-speech voices exposed by Obsidian and makes no network requests. You can also choose a remote speech service: OpenAI, Gemini, ElevenLabs, Azure, AWS Polly, MiniMax, Fish Audio, Hume, or any OpenAI-compatible endpoint. Generated audio is cached in the vault and removed after it has gone unplayed for a set number of days. Maintenance notes are in [MAINTENANCE.md](MAINTENANCE.md).

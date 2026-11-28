@@ -1,6 +1,6 @@
 {
 	"name": "speakout",
-	"version": "1.0.3",
+	"version": "1.1.0",
 	"description": "Obsidian plugin for speaking Markdown source content tagged for reading view.",
 	"main": "main.js",
 	"type": "module",

@@ -80,7 +80,8 @@ export class BrowserSpeechEngine extends SpeechEngine {
 		if (voice !== null) {
 			utterance.voice = voice;
 			utterance.lang = voice.lang;
-		} else if (!options.voiceId && options.language) {
+		} else if (options.language) {
+			// Also used when a selected voice is missing on this device (synced settings).
 			utterance.lang = options.language;
 		}
 

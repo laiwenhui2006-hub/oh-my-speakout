@@ -2,7 +2,7 @@
 
 Speak Out adds lightweight text-to-speech controls to Obsidian reading view. Mark the parts of a note that should be speakable, switch to reading view, and select the speaker button beside the marked content.
 
-The plugin is designed for local, note-level playback. It does not send note content to a remote service, and it uses the text-to-speech support exposed by Obsidian's browser environment.
+By default it uses the text-to-speech support exposed by Obsidian's browser environment and makes no network requests. This fork (plugin ID `speakout-openai`) adds an opt-in **OpenAI** engine that sends marked text to an OpenAI-compatible speech API, caches the generated audio, and falls back to the system voice on failure. Maintenance notes for the fork are in [MAINTENANCE.md](MAINTENANCE.md).
 
 ## Overview
 
@@ -74,6 +74,20 @@ Speak Out adds a settings tab with controls for marker handling and speech outpu
 
 The available engines and voices depend on Obsidian, the operating system, installed voices, and device settings.
 
+### OpenAI engine
+
+Select **OpenAI** under **Speech engine** to show these settings:
+
+- **OpenAI API key**: A secret from Obsidian secret storage (Obsidian 1.11.4+). Only the secret name is saved in `data.json`; the key stays on the device and must be created under the same name on every device.
+- **OpenAI base URL**: Defaults to `https://api.openai.com/v1`; any OpenAI-compatible `/audio/speech` endpoint works.
+- **OpenAI model**, **OpenAI voice instructions**, **OpenAI speed**: Passed to `POST /audio/speech`. Instructions are not supported by `tts-1` models.
+- **Voice**: One of the built-in OpenAI voices; **System default** uses `alloy`.
+- **Generated audio cache**: Shows the cache size and clears it.
+
+Generated audio is stored as MP3 in `<plugin folder>/tts-cache/`, named by a SHA-256 hash of the text, model, voice, instructions and speed. A cached entry is played without a request or an API key, so audio generated on one device is reused on others when the vault is synced. Changing the base URL does not invalidate the cache.
+
+If OpenAI cannot be used (no API key and no cached audio, text over 4,096 characters, HTTP or network error, non-audio response, or playback failure), Speak Out shows a notice and speaks the text with the system voice, using the marker language or the **Default language**.
+
 ## Preview
 
 **Source Code and Reading View**
@@ -84,7 +98,9 @@ The available engines and voices depend on Obsidian, the operating system, insta
 
 ## Privacy
 
-Speak Out does not make network requests and does not transmit note content. Playback is handled by the selected text-to-speech engine available through Obsidian's browser runtime.
+With the default **Browser** engine, Speak Out does not make network requests and does not transmit note content. Playback is handled by the selected text-to-speech engine available through Obsidian's browser runtime.
+
+With the **OpenAI** engine, the text of each marked section you play is sent to the configured base URL, and the generated audio is written to the vault. Both happen only when you select a speaker button or **Listen** and the audio is not already cached.
 
 Speech processing behavior may vary by platform. Some operating systems or browser environments may provide local voices, cloud-backed voices, or a mix of both. Review your device's speech and accessibility settings if you need to confirm how a specific voice is handled.
 

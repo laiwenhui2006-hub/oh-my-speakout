@@ -1,6 +1,7 @@
 import { Notice } from 'obsidian';
 import {
 	createSpeechEngine,
+	type SpeechEngineDeps,
 	getSupportedSpeechEngineOptions,
 	resolveSpeechEngineId,
 	type SpeechEngine,
@@ -23,9 +24,9 @@ export class SpeechService {
 
 	constructor(
 		private readonly settings: SpeakOutSettings,
-		speechEngine: SpeechEngine = createSpeechEngine(settings.speechEngineId),
+		private readonly engineDeps: SpeechEngineDeps,
 	) {
-		this.speechEngine = speechEngine;
+		this.speechEngine = createSpeechEngine(settings.speechEngineId, engineDeps);
 	}
 
 	speak(request: SpeechRequest) {
@@ -58,7 +59,7 @@ export class SpeechService {
 		speechEngine.speak(
 			text,
 			{
-				language: this.getRequestLanguage(request, voiceSelection),
+				language: request.language ?? this.settings.defaultLanguage,
 				voiceEngineId: voiceSelection.voiceEngineId,
 				voiceId: voiceSelection.voiceId,
 			},
@@ -103,17 +104,6 @@ export class SpeechService {
 		return this.speechRequestId === requestId;
 	}
 
-	private getRequestLanguage(
-		request: SpeechRequest,
-		voiceSelection: SpeechVoiceSelection,
-	): string {
-		if (voiceSelection.voiceId) {
-			return '';
-		}
-
-		return request.language ?? this.settings.defaultLanguage;
-	}
-
 	private getSpeechEngine(): SpeechEngine {
 		const engineId = resolveSpeechEngineId(this.settings.speechEngineId);
 		if (this.speechEngine.id === engineId) {
@@ -122,7 +112,7 @@ export class SpeechService {
 
 		this.speechRequestId++;
 		this.speechEngine.dispose();
-		this.speechEngine = createSpeechEngine(engineId);
+		this.speechEngine = createSpeechEngine(engineId, this.engineDeps);
 		return this.speechEngine;
 	}
 }

@@ -8,6 +8,9 @@ import {
 } from 'obsidian';
 import { SpeechService } from './speech';
 import type { SpeechVoiceOption } from './speech-engine';
+import { OPENAI_ENGINE_ID } from './speech-engine/openai';
+import type { OpenAISpeechCache } from './speech-engine/openai-cache';
+import { getOpenAISettingDefinitions } from './settings-tab-openai';
 import {
 	getVoiceOptionValue,
 	getVoiceSelectionValue,
@@ -37,7 +40,7 @@ const DEFAULT_LANGUAGE_OPTIONS: Record<string, string> = {
 	'hi-IN': 'Hindi',
 };
 
-interface SpeakOutSettingDefinition {
+export interface SpeakOutSettingDefinition {
 	name: string;
 	desc: string;
 	render: (setting: Setting) => void;
@@ -53,6 +56,7 @@ export class SpeakOutSettingTab extends PluginSettingTab {
 		plugin: Plugin,
 		private readonly settings: SpeakOutSettings,
 		private readonly speechService: SpeechService,
+		private readonly audioCache: OpenAISpeechCache,
 		private readonly saveSettings: () => Promise<void>,
 	) {
 		super(app, plugin);
@@ -86,16 +90,24 @@ export class SpeakOutSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Voice',
-				desc: 'Select a voice for the selected engine.',
+				desc: 'Select a voice for the selected engine. For OpenAI, system default uses the alloy voice.',
 				render: (setting) => {
 					this.renderVoiceSetting(setting, speechEngineId);
 				},
 			},
 			{
 				name: 'Default language',
-				desc: 'Choose the language used when voice is set to system default.',
+				desc: 'Choose the language used when voice is set to system default, and by the system voice when OpenAI falls back.',
 				render: (setting) => this.renderDefaultLanguageSetting(setting),
 			},
+			...(speechEngineId === OPENAI_ENGINE_ID
+				? getOpenAISettingDefinitions({
+					app: this.app,
+					cache: this.audioCache,
+					saveSettings: this.saveSettings,
+					settings: this.settings,
+				})
+				: []),
 		];
 	}
 

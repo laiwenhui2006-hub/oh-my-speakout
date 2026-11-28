@@ -1,3 +1,10 @@
+import {
+	OPENAI_DEFAULT_BASE_URL,
+	OPENAI_DEFAULT_MODEL,
+	OPENAI_MAX_SPEED,
+	OPENAI_MIN_SPEED,
+} from './speech-engine/openai';
+
 export interface SpeakOutSettings {
 	enableDataAttributeMarkers: boolean;
 	enableLinkMarkers: boolean;
@@ -5,6 +12,12 @@ export interface SpeakOutSettings {
 	defaultLanguage: string;
 	voiceEngineId: string;
 	voiceId: string;
+	/** Name of the SecretStorage entry holding the API key (never the key itself). */
+	openaiApiKeySecret: string;
+	openaiBaseUrl: string;
+	openaiInstructions: string;
+	openaiModel: string;
+	openaiSpeed: number;
 }
 
 export const DEFAULT_SETTINGS: SpeakOutSettings = {
@@ -14,6 +27,11 @@ export const DEFAULT_SETTINGS: SpeakOutSettings = {
 	defaultLanguage: '',
 	voiceEngineId: '',
 	voiceId: '',
+	openaiApiKeySecret: '',
+	openaiBaseUrl: OPENAI_DEFAULT_BASE_URL,
+	openaiInstructions: '',
+	openaiModel: OPENAI_DEFAULT_MODEL,
+	openaiSpeed: 1,
 };
 
 export function normalizeSettings(data: unknown): SpeakOutSettings {
@@ -25,7 +43,23 @@ export function normalizeSettings(data: unknown): SpeakOutSettings {
 		defaultLanguage: getStringSetting(persistedSettings.defaultLanguage).trim(),
 		voiceEngineId: getStringSetting(persistedSettings.voiceEngineId),
 		voiceId: getStringSetting(persistedSettings.voiceId),
+		openaiApiKeySecret: getStringSetting(persistedSettings.openaiApiKeySecret),
+		openaiBaseUrl: normalizeOpenAIBaseUrl(getStringSetting(persistedSettings.openaiBaseUrl)),
+		openaiInstructions: getStringSetting(persistedSettings.openaiInstructions).trim(),
+		openaiModel: getStringSetting(persistedSettings.openaiModel).trim() || OPENAI_DEFAULT_MODEL,
+		openaiSpeed: normalizeOpenAISpeed(persistedSettings.openaiSpeed),
 	};
+}
+
+/** Empty input restores the default; a trailing slash is dropped before `/audio/speech`. */
+export function normalizeOpenAIBaseUrl(value: string): string {
+	return value.trim().replace(/\/+$/, '') || OPENAI_DEFAULT_BASE_URL;
+}
+
+export function normalizeOpenAISpeed(value: unknown): number {
+	return typeof value === 'number' && value >= OPENAI_MIN_SPEED && value <= OPENAI_MAX_SPEED
+		? value
+		: DEFAULT_SETTINGS.openaiSpeed;
 }
 
 export function normalizeMarkerSettings(

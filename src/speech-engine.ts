@@ -4,6 +4,11 @@ import {
 	isBrowserSpeechAvailable,
 } from './speech-engine/browser';
 import {
+	OPENAI_ENGINE_ID,
+	OpenAISpeechEngine,
+	type OpenAIEngineDeps,
+} from './speech-engine/openai';
+import {
 	SpeechEngine,
 	type SpeechEngineOption,
 } from './speech-engine/types';
@@ -15,8 +20,16 @@ export type {
 	SpeechVoiceOption,
 } from './speech-engine/types';
 
-export function createSpeechEngine(engineId: string): SpeechEngine {
+/** Runtime services needed by engines that cannot work from settings alone. */
+export interface SpeechEngineDeps {
+	openai: OpenAIEngineDeps;
+}
+
+export function createSpeechEngine(engineId: string, deps: SpeechEngineDeps): SpeechEngine {
 	switch (resolveSpeechEngineId(engineId)) {
+		case OPENAI_ENGINE_ID:
+			// The system voice stays available as the fallback for OpenAI failures.
+			return new OpenAISpeechEngine(deps.openai, new BrowserSpeechEngine());
 		case BROWSER_ENGINE_ID:
 		default:
 			return new BrowserSpeechEngine();
@@ -40,6 +53,12 @@ export function getSupportedSpeechEngineOptions(): SpeechEngineOption[] {
 			description: 'Uses the Web Speech API available in Obsidian.',
 		});
 	}
+
+	engineOptions.push({
+		id: OPENAI_ENGINE_ID,
+		label: 'OpenAI',
+		description: 'Sends marked text to an OpenAI-compatible speech API and caches the audio.',
+	});
 
 	return engineOptions;
 }

@@ -1,62 +1,51 @@
 import { normalizePath, Plugin } from 'obsidian';
+import { registerCacheEviction } from './cache/eviction';
+import { getDeviceId, VaultAudioCache } from './cache/vault-cache';
 import { debugLog } from './logger';
-import { registerSpeakOutPostProcessor } from './markdown';
+import { SpeakOutPlayer } from './playback/player';
+import { registerSpeakOutUI } from './playback/register';
+import { createSynthesizerFactory } from './providers/synthesizer';
 import { normalizeSettings, type SpeakOutSettings } from './settings';
 import { SpeakOutSettingTab } from './settings-tab';
-import { SpeechService } from './speech';
-import { OpenAISpeechCache } from './speech-engine/openai-cache';
 
 export default class SpeakOutPlugin extends Plugin {
 	settings!: SpeakOutSettings;
-	private speechService!: SpeechService;
+	private player: SpeakOutPlayer | null = null;
+	private cache: VaultAudioCache | null = null;
 
 	async onload() {
 		debugLog('Loading plugin.');
-		await this.loadSettings();
+		this.settings = normalizeSettings(await this.loadData());
+
 		const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
-		const audioCache = new OpenAISpeechCache(
+		const cache = new VaultAudioCache(
 			this.app.vault.adapter,
 			normalizePath(`${pluginDir}/tts-cache`),
+			getDeviceId(this.app),
 		);
-		this.speechService = new SpeechService(this.settings, {
-			openai: {
-				cache: audioCache,
-				getApiKey: () => (this.settings.openaiApiKeySecret
-					? this.app.secretStorage.getSecret(this.settings.openaiApiKeySecret)
-					: null),
-				getConfig: () => ({
-					baseUrl: this.settings.openaiBaseUrl,
-					instructions: this.settings.openaiInstructions,
-					model: this.settings.openaiModel,
-					speed: this.settings.openaiSpeed,
-				}),
-			},
+		this.cache = cache;
+		registerCacheEviction(this, cache, () => this.settings.cache);
+
+		const createSynthesizer = createSynthesizerFactory({
+			cache,
+			getSecret: (name) => (name ? this.app.secretStorage.getSecret(name) : null),
 		});
-		this.addSettingTab(
-			new SpeakOutSettingTab(
-				this.app,
-				this,
-				this.settings,
-				this.speechService,
-				audioCache,
-				() => this.saveSettings(),
-			),
-		);
-		registerSpeakOutPostProcessor(this, this.settings, this.speechService);
+		const player = new SpeakOutPlayer(this.app, this.settings, () => createSynthesizer(this.settings));
+		this.player = player;
+		registerSpeakOutUI(this, this.settings, player);
+
+		this.addSettingTab(new SpeakOutSettingTab(this.app, this, {
+			cache,
+			player,
+			save: () => this.saveData(this.settings),
+			settings: this.settings,
+		}));
 		debugLog('Plugin loaded.');
 	}
 
 	onunload() {
 		debugLog('Unloading plugin.');
-		this.speechService.dispose();
-		debugLog('Plugin unloaded.');
-	}
-
-	private async loadSettings() {
-		this.settings = normalizeSettings(await this.loadData());
-	}
-
-	async saveSettings() {
-		await this.saveData(this.settings);
+		this.player?.dispose();
+		void this.cache?.flush();
 	}
 }

@@ -1,4 +1,4 @@
-# Speak Out demo
+# Oh My Speakout demo
 
 This note shows several ways to mark text for speech. Switch to reading view, then select the speaker buttons beside the marked passages.
 
@@ -15,7 +15,7 @@ Here is a highlighted marker: <mark data-speak>This highlighted passage is also 
 ## Longer passage
 
 <div data-speak-out>
-Good writing sounds different when read aloud. Speak Out makes it easy to test rhythm, clarity, and pacing without leaving your note.
+Good writing sounds different when read aloud. Oh My Speakout makes it easy to test rhythm, clarity, and pacing without leaving your note.
 </div>
 
 ## Drafting checklist

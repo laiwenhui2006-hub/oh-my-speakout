@@ -1,145 +1,130 @@
-# Speak Out
+# Oh My Speakout
 
-Speak Out adds lightweight text-to-speech controls to Obsidian reading view. Mark the parts of a note that should be speakable, switch to reading view, and select the speaker button beside the marked content.
+Oh My Speakout reads notes aloud in Obsidian. Speak a whole note, a selection or marked passages, pause, stop and skip between sentences, and follow along as the sentence being spoken is highlighted.
 
-By default it uses the text-to-speech support exposed by Obsidian's browser environment and makes no network requests. This fork (plugin ID `speakout-openai`) adds an opt-in **OpenAI** engine that sends marked text to an OpenAI-compatible speech API, caches the generated audio, and falls back to the system voice on failure. Maintenance notes for the fork are in [MAINTENANCE.md](MAINTENANCE.md).
+By default it uses the system text-to-speech voices exposed by Obsidian and makes no network requests. You can also choose a remote speech service: OpenAI, Gemini, ElevenLabs, Azure, AWS Polly, MiniMax, Fish Audio, Hume, or any OpenAI-compatible endpoint. Generated audio is cached in the vault and removed after it has gone unplayed for a set number of days. Maintenance notes are in [MAINTENANCE.md](MAINTENANCE.md).
 
-## Overview
+## Origin
 
-Speak Out separates authoring from playback:
+Oh My Speakout is a standalone plugin (ID `oh-my-speakout`) developed from [Speak Out](https://github.com/landyking/speak-out-plugin-for-obsidian) by Landy (version 1.0.3, BSD-3-Clause). The marker syntax comes from Speak Out; playback, highlighting, the editor commands and the speech services were rewritten or added here. Request handling for the Gemini, ElevenLabs, Azure, AWS Polly, MiniMax, Fish Audio and Hume services is adapted from [Aloud TTS](https://github.com/adrianlyjak/obsidian-aloud-tts) (MIT). It is not affiliated with or endorsed by either project.
 
-- In source view, you mark the Markdown or HTML content that should be available for speech.
-- In reading view, Speak Out detects those markers and adds an icon-only speaker button beside each marked section.
-- When selected, the button speaks the rendered text using the configured speech engine and voice.
+## Speaking notes and selections
 
-This keeps the note readable as normal Markdown while making selected passages easy to hear on demand.
+Use these commands from the command palette, a hotkey or the mobile toolbar:
+
+| Command | Effect |
+|---|---|
+| **Speak note** | Speaks the active note from the start. Markdown syntax, frontmatter, code blocks, images, comments and HTML tags are skipped; link text and wikilink aliases are spoken. |
+| **Speak selection** | Speaks the selected text in the editor or in reading view. |
+| **Pause or resume speech** | Pauses or resumes. |
+| **Stop speech** | Stops playback. |
+| **Next sentence**, **Previous sentence** | Skip to the next sentence or restart from the previous one. |
+
+**Mark selection for speech**, **Speak selection** and **Speak note** are also available from the editor context menu. On desktop, a status bar control with previous, pause, stop and next buttons appears while speech is playing.
+
+Text is split into sentences. In the editor (source mode and Live Preview), the sentence being spoken is highlighted and scrolled into view. Editing the note while it is being spoken stops playback. In reading view, the highlight is shown for marked passages; whole-note and selection playback in reading view are spoken without a highlight.
+
+Starting a new request stops the previous one.
 
 ## Marking speakable text
 
-Speak Out supports two marker styles. Both are enabled by default, and either can be turned off in settings as long as at least one marker type remains enabled.
+Markers add a speaker button beside a passage. Both marker styles are enabled by default and either can be turned off in settings, as long as one stays enabled.
 
-### HTML data attributes
-
-Use `data-speak-out` on an HTML element when you want explicit, stable markup:
-
-```html
-<span data-speak-out>This sentence can be spoken from reading view.</span>
-```
-
-The shorter `data-speak` attribute is also supported:
-
-```html
-<mark data-speak>This highlighted sentence can also be spoken.</mark>
-```
-
-You can choose the HTML tag that best matches the content. `span` works well for inline text, `mark` works well for highlighted text, and block elements such as `div` work for longer sections.
-
-Add a standard `lang` attribute when a marked HTML element should use a specific language with the system default voice:
-
-```html
-<span data-speak-out lang="fr-FR">Bonjour tout le monde.</span>
-```
-
-If `lang` is missing, Speak Out uses the default language setting. If both are empty, the system chooses automatically. The `lang` attribute is ignored when you choose a specific voice because that voice controls its own language.
+To create a link marker, select text in the editor and choose **Mark selection for speech** from the context menu or the command palette; the selection becomes `[selected text](speak:)`. Markers cannot be nested: the item is not offered, and the command shows a notice, when the selection is empty, spans lines, contains `[` or `]`, or overlaps a marker, another link or wikilink, an HTML marker, or code.
 
 ### Markdown link markers
 
-Use a marker-only Markdown link when you want quick inline markup:
-
 ```markdown
-[This sentence can be spoken from reading view.](speak:)
+[This sentence can be spoken.](speak:)
 [This sentence can also be spoken.](speak-out:)
 [Bonjour tout le monde.](speak:fr-FR)
 ```
 
-Add a language after `speak:` or `speak-out:` when the link text should use a specific language with the system default voice. In reading view, Speak Out removes the link behavior from these markers and treats the link text as speakable content.
+Add a language after `speak:` or `speak-out:` to speak the text in that language. Link markers work in reading view and in Live Preview: a speaker button follows the link, and selecting the link speaks it instead of opening it.
 
-## Playback
+### HTML data attributes
 
-Speak Out adds a speaker button directly after each marked section in reading view. Selecting the button speaks the text from that section.
+```html
+<span data-speak-out>This sentence can be spoken from reading view.</span>
+<mark data-speak>This highlighted sentence can also be spoken.</mark>
+<span data-speak-out lang="fr-FR">Bonjour tout le monde.</span>
+```
 
-Starting a new speech request stops the previous one. If speech synthesis is not available in the current Obsidian environment, Speak Out shows a notice instead of attempting playback.
+HTML markers get a speaker button in reading view only. A `lang` attribute sets the language; without it, Oh My Speakout uses the **Default language** setting.
+
+Selecting the button of the passage that is playing stops it.
+
+### Speaking one sentence of a marker
+
+A marker can hold several sentences, such as `[First sentence. Second sentence. Third sentence.](speak:)`. Sentences end at `.`, `!`, `?`, `。`, `！` or `？`; commas do not split them.
+
+- In reading view, select a sentence inside the marked text to speak only that sentence. Selecting the speaker button speaks the whole passage.
+- In reading view and Live Preview, right-click (long-press on mobile) the speaker button to choose **Play all** or a single sentence.
+
+## Speech engines
+
+Choose the engine under **Settings → Oh My Speakout → Speech engine**.
+
+| Engine | Needs | Notes |
+|---|---|---|
+| Browser | Nothing | System voices; no network requests. Voice list depends on the operating system. |
+| OpenAI | API key | Models `gpt-4o-mini-tts`, `gpt-4o-mini-tts-2025-12-15`, `tts-1`, `tts-1-hd` or a custom name; voice instructions and speed. OpenAI plans to shut these speech models down on 2027-01-06. |
+| OpenAI-compatible | Base URL, model; API key optional | Any service that implements `POST /audio/speech`. Voices are typed as free text. |
+| Gemini | API key | Gemini TTS models; optional style instructions. |
+| ElevenLabs | API key | Voice list is loaded from your account. |
+| Azure | API key, region | Neural voices for the region; the marker or default language is sent with the request. |
+| AWS Polly | Access key ID, secret access key, region | Neural, standard, generative and long-form engines. |
+| MiniMax | API key, group ID | System voices. |
+| Fish Audio | API key, voice ID | Voices (reference models) are typed or loaded from your account. |
+| Hume | API key | Voice library or custom voices; optional voice description. |
+
+API keys are stored in Obsidian secret storage (Obsidian 1.11.4+). Settings save only the secret name; create a secret with the same name on every device.
+
+Use **Listen** to preview the selected voice and **Refresh** to reload the voice list.
+
+If a remote engine fails (missing key, text too long, HTTP or network error, unplayable audio), Oh My Speakout shows one notice and speaks the rest with the system voice.
+
+## Audio cache
+
+Audio generated by remote engines is saved in `<plugin folder>/tts-cache/`, named by a SHA-256 hash of the text and every setting that changes the audio (never the API key). Audio is generated one sentence at a time and identified by the words being spoken, with line breaks, repeated spaces and Unicode forms normalized, so the same sentence in different notes, markers or selections plays the same file. Cached audio plays without a request or an API key, so audio generated on one device is reused on others when the vault is synced. Audio generated by version 1.1 for a whole marked passage is still played.
+
+Each device records when it last played each cached file in its own file under `tts-cache/access/`, so syncing never produces conflicting edits. Audio that no device has played for **Remove audio unused for (days)** (default 20; 0 keeps audio forever) is deleted shortly after startup and every six hours. **Remove unused now** runs the cleanup immediately and **Clear cache** deletes all cached audio.
 
 ## Settings
 
-Speak Out adds a settings tab with controls for marker handling and speech output:
-
-- **Markdown link markers**: Enable marker-only links such as `[text](speak:)`, `[text](speak-out:)`, and `[text](speak:fr-FR)`.
-- **HTML data attribute markers**: Enable HTML elements marked with `data-speak-out` or `data-speak`.
-- **Speech engine**: Choose from supported text-to-speech engines on the current device.
-- **Default language**: Choose the language used when **Voice** is set to **System default** and marked content has no `lang` attribute, or choose **System default** to let the system decide.
-- **Voice**: Choose a voice for the selected engine, or use the system default.
-- **Listen**: Preview the selected voice.
-- **Refresh**: Reload the available voice list.
-
-The available engines and voices depend on Obsidian, the operating system, installed voices, and device settings.
-
-### OpenAI engine
-
-Select **OpenAI** under **Speech engine** to show these settings:
-
-- **OpenAI API key**: A secret from Obsidian secret storage (Obsidian 1.11.4+). Only the secret name is saved in `data.json`; the key stays on the device and must be created under the same name on every device.
-- **OpenAI base URL**: Defaults to `https://api.openai.com/v1`; any OpenAI-compatible `/audio/speech` endpoint works.
-- **OpenAI model**: Choose `gpt-4o-mini-tts`, `gpt-4o-mini-tts-2025-12-15`, `tts-1` or `tts-1-hd`, or choose **Custom** to type a model name for an OpenAI-compatible service.
-- **OpenAI voice instructions**, **OpenAI speed**: Passed to `POST /audio/speech`. Instructions are not supported by `tts-1` models.
-- **Voice**: One of the built-in OpenAI voices; **System default** uses `alloy`.
-- **Generated audio cache**: Shows the cache size and clears it.
-
-Generated audio is stored as MP3 in `<plugin folder>/tts-cache/`, named by a SHA-256 hash of the text, model, voice, instructions and speed. A cached entry is played without a request or an API key, so audio generated on one device is reused on others when the vault is synced. Changing the base URL does not invalidate the cache.
-
-If OpenAI cannot be used (no API key and no cached audio, text over 4,096 characters, HTTP or network error, non-audio response, or playback failure), Speak Out shows a notice and speaks the text with the system voice, using the marker language or the **Default language**.
-
-## Preview
-
-**Source Code and Reading View**
-![Source Markdown on the left and Speak Out reading view controls on the right](images/source_and_reading.png)
-
-**Settings**
-![Speak Out settings tab](images/setting.png)
+- **Markdown link markers**, **HTML data attribute markers**: Enable each marker style.
+- **Speech engine**, **Voice**, **Listen**, **Refresh**: Choose and preview the engine and voice.
+- Engine settings: API keys, base URL, model and other options for the selected remote engine.
+- **Default language**: Language for text without a marker language, or **System default**.
+- **Highlight current sentence**, **Scroll to current sentence**: Follow-along highlight.
+- **System voice rate**: Speed of the system voice.
+- **Remove audio unused for (days)**, cache usage, **Remove unused now**, **Clear cache**.
 
 ## Privacy
 
-With the default **Browser** engine, Speak Out does not make network requests and does not transmit note content. Playback is handled by the selected text-to-speech engine available through Obsidian's browser runtime.
+With the **Browser** engine, Oh My Speakout makes no network requests and sends no note content.
 
-With the **OpenAI** engine, the text of each marked section you play is sent to the configured base URL, and the generated audio is written to the vault. Both happen only when you select a speaker button or **Listen** and the audio is not already cached.
-
-Speech processing behavior may vary by platform. Some operating systems or browser environments may provide local voices, cloud-backed voices, or a mix of both. Review your device's speech and accessibility settings if you need to confirm how a specific voice is handled.
+With a remote engine, the text being spoken is sent to that service (or to the base URL you configured) when it is not already cached, and the generated audio is written to the vault. This happens only when you start speech or select **Listen**; voice lists are loaded from services that provide them when the settings tab is open. Each service bills and handles the data under its own terms.
 
 ## Limitations
 
-- Speak Out adds controls in reading view, not source view.
-- Text-to-speech support depends on Obsidian's browser environment.
-- Voice availability varies by platform and device.
-- Mobile behavior depends on the text-to-speech support available on iOS or Android.
+- Highlighting in reading view covers marked passages only, and needs the CSS Custom Highlight API.
+- HTML data attribute markers have no button in Live Preview.
+- Editing a note while it is being spoken stops playback.
+- Voice availability and pause support for the system voice depend on the platform; where pausing is not supported, resuming restarts the current sentence.
 
 ## Development
 
-Install dependencies:
-
 ```bash
 npm install
-```
-
-Start a development build in watch mode:
-
-```bash
-npm run dev
-```
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-Run linting:
-
-```bash
+npm run dev      # watch build
+npm run build    # type check + production build
 npm run lint
+npm test         # vitest
 ```
 
 Source code lives in `src/`. Obsidian loads the bundled `main.js` from the plugin root.
 
 ## License
 
-BSD-3-Clause
+MIT, see [LICENSE](LICENSE). Code derived from Speak Out (BSD-3-Clause) and Aloud TTS (MIT) keeps its original notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

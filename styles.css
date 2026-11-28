@@ -1,6 +1,7 @@
 :is(.markdown-preview-view, .markdown-rendered) .speak-out-content {
 	background: var(--background-modifier-hover);
 	border-radius: var(--radius-s);
+	cursor: pointer;
 	padding: 0.05em 0.15em;
 }
 
@@ -12,13 +13,18 @@
 
 :is(.markdown-preview-view, .markdown-rendered) a.speak-out-content {
 	color: inherit;
-	cursor: inherit;
+	cursor: pointer;
 	text-decoration: none;
 }
 
 :is(.markdown-preview-view, .markdown-rendered) a.speak-out-content:hover {
 	color: inherit;
 	text-decoration: none;
+}
+
+:is(.markdown-preview-view, .markdown-rendered) .speak-out-content:hover {
+	background: var(--background-modifier-hover);
+	outline: 1px solid var(--background-modifier-border-hover);
 }
 
 :is(.markdown-preview-view, .markdown-rendered) .speak-out-button {
@@ -100,4 +106,46 @@
 	.speak-out-setting-voice .setting-item-control select {
 		flex-basis: 100%;
 	}
+}
+
+.speak-out-current-sentence {
+	background-color: var(--text-highlight-bg);
+}
+
+::highlight(speak-out-current-sentence) {
+	background-color: var(--text-highlight-bg);
+}
+
+.cm-editor .speak-out-button {
+	display: inline-flex;
+	vertical-align: middle;
+	padding: 0 0.2em;
+	margin-inline-start: 0.2em;
+}
+
+.cm-editor .speak-out-button svg {
+	width: 1em;
+	height: 1em;
+}
+
+.speak-out-button.is-loading {
+	opacity: 0.55;
+}
+
+.speak-out-status {
+	display: flex;
+	align-items: center;
+	gap: 0.25em;
+}
+
+.speak-out-status button {
+	background: transparent;
+	box-shadow: none;
+	padding: 0.15em;
+	height: auto;
+}
+
+.speak-out-status button svg {
+	width: 1em;
+	height: 1em;
 }

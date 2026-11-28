@@ -1,7 +1,7 @@
 {
-	"name": "speakout",
-	"version": "1.1.0",
-	"description": "Obsidian plugin for speaking Markdown source content tagged for reading view.",
+	"name": "oh-my-speakout",
+	"version": "1.0.0",
+	"description": "Obsidian plugin that reads notes, selections and marked passages aloud with sentence highlighting and cached speech audio.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -13,10 +13,12 @@
 		"release:minor": "npm version minor && npm run release",
 		"release:major": "npm version major && npm run release",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
-		"lint": "eslint ."
+		"lint": "eslint .",
+		"test": "vitest run"
 	},
 	"keywords": [],
-	"license": "BSD-3-Clause",
+	"license": "MIT",
+	"author": "laiwen",
 	"devDependencies": {
 		"@eslint/js": "^9.39.4",
 		"@types/node": "^22.15.17",
@@ -27,6 +29,7 @@
 		"jiti": "^2.6.1",
 		"obsidian": "latest",
 		"typescript": "^5.8.3",
-		"typescript-eslint": "^8.59.1"
+		"typescript-eslint": "^8.59.1",
+		"vitest": "^3.2.7"
 	}
 }

@@ -1,9 +1,9 @@
 {
-	"id": "speakout-openai",
-	"name": "Speak Out (OpenAI)",
-	"version": "1.1.0",
+	"id": "oh-my-speakout",
+	"name": "Oh My Speakout",
+	"version": "1.0.0",
 	"minAppVersion": "1.11.4",
-	"description": "Adds reading-view text-to-speech controls for content tagged in Markdown source, with an optional cached OpenAI voice.",
+	"description": "Reads notes, selections and marked passages aloud with sentence highlighting, using system voices or cached audio from OpenAI and other speech services.",
 	"author": "Landy",
 	"isDesktopOnly": false
 }

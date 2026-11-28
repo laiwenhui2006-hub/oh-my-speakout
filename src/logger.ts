@@ -1,4 +1,4 @@
-const LOG_PREFIX = '[Speak Out]';
+const LOG_PREFIX = '[Oh My Speakout]';
 
 export function debugLog(message: string, details?: Record<string, unknown>) {
 	if (details === undefined) {

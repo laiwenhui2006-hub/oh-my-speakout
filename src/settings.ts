@@ -1,76 +1,117 @@
+import { isRecord } from './guards';
 import {
-	OPENAI_DEFAULT_BASE_URL,
-	OPENAI_DEFAULT_MODEL,
-	OPENAI_MAX_SPEED,
-	OPENAI_MIN_SPEED,
-} from './speech-engine/openai';
+	DEFAULT_CACHE_SETTINGS,
+	normalizeCacheSettings,
+	type CacheSettings,
+} from './cache/settings';
+import {
+	DEFAULT_PLAYBACK_SETTINGS,
+	normalizePlaybackSettings,
+	type PlaybackSettings,
+} from './playback/settings';
+import { normalizeProviderConfigs } from './providers/registry';
+import type { ProviderConfig } from './providers/types';
+
+/** Engine id of the Web Speech engine; every other engine id is a provider id. */
+export const BROWSER_ENGINE_ID = 'browser';
 
 export interface SpeakOutSettings {
 	enableDataAttributeMarkers: boolean;
 	enableLinkMarkers: boolean;
+	/** `browser` or a provider id from the provider registry. */
 	speechEngineId: string;
 	defaultLanguage: string;
-	voiceEngineId: string;
-	voiceId: string;
-	/** Name of the SecretStorage entry holding the API key (never the key itself). */
-	openaiApiKeySecret: string;
-	openaiBaseUrl: string;
-	openaiInstructions: string;
-	openaiModel: string;
-	openaiSpeed: number;
+	/** Selected voice per engine id; missing or empty means the engine default. */
+	voiceIds: Record<string, string>;
+	/** Per-provider settings keyed by provider id. */
+	providerConfigs: Record<string, ProviderConfig>;
+	playback: PlaybackSettings;
+	cache: CacheSettings;
 }
 
 export const DEFAULT_SETTINGS: SpeakOutSettings = {
 	enableDataAttributeMarkers: true,
 	enableLinkMarkers: true,
-	speechEngineId: '',
+	speechEngineId: BROWSER_ENGINE_ID,
 	defaultLanguage: '',
-	voiceEngineId: '',
-	voiceId: '',
-	openaiApiKeySecret: '',
-	openaiBaseUrl: OPENAI_DEFAULT_BASE_URL,
-	openaiInstructions: '',
-	openaiModel: OPENAI_DEFAULT_MODEL,
-	openaiSpeed: 1,
+	voiceIds: {},
+	providerConfigs: normalizeProviderConfigs({}),
+	playback: DEFAULT_PLAYBACK_SETTINGS,
+	cache: DEFAULT_CACHE_SETTINGS,
 };
 
+type RawSettings = Record<string, unknown>;
+
 export function normalizeSettings(data: unknown): SpeakOutSettings {
-	const persistedSettings = isSettingsRecord(data) ? data : {};
+	const raw: RawSettings = isRecord(data) ? data : {};
 
 	return {
-		...normalizeMarkerSettings(persistedSettings),
-		speechEngineId: getStringSetting(persistedSettings.speechEngineId),
-		defaultLanguage: getStringSetting(persistedSettings.defaultLanguage).trim(),
-		voiceEngineId: getStringSetting(persistedSettings.voiceEngineId),
-		voiceId: getStringSetting(persistedSettings.voiceId),
-		openaiApiKeySecret: getStringSetting(persistedSettings.openaiApiKeySecret),
-		openaiBaseUrl: normalizeOpenAIBaseUrl(getStringSetting(persistedSettings.openaiBaseUrl)),
-		openaiInstructions: getStringSetting(persistedSettings.openaiInstructions).trim(),
-		openaiModel: getStringSetting(persistedSettings.openaiModel).trim() || OPENAI_DEFAULT_MODEL,
-		openaiSpeed: normalizeOpenAISpeed(persistedSettings.openaiSpeed),
+		...normalizeMarkerSettings(raw),
+		speechEngineId: getString(raw.speechEngineId) || BROWSER_ENGINE_ID,
+		defaultLanguage: getString(raw.defaultLanguage).trim(),
+		voiceIds: normalizeVoiceIds(raw),
+		providerConfigs: normalizeProviderConfigs(migrateProviderConfigs(raw)),
+		playback: normalizePlaybackSettings(raw.playback),
+		cache: normalizeCacheSettings(raw.cache),
 	};
 }
 
-/** Empty input restores the default; a trailing slash is dropped before `/audio/speech`. */
-export function normalizeOpenAIBaseUrl(value: string): string {
-	return value.trim().replace(/\/+$/, '') || OPENAI_DEFAULT_BASE_URL;
+/** 1.1.x stored one `voiceEngineId`/`voiceId` pair instead of a voice per engine. */
+function normalizeVoiceIds(raw: RawSettings): Record<string, string> {
+	const voiceIds: Record<string, string> = {};
+
+	if (isRecord(raw.voiceIds)) {
+		for (const [engineId, voiceId] of Object.entries(raw.voiceIds)) {
+			if (typeof voiceId === 'string' && voiceId) {
+				voiceIds[engineId] = voiceId;
+			}
+		}
+	}
+
+	const legacyEngineId = getString(raw.voiceEngineId);
+	const legacyVoiceId = getString(raw.voiceId);
+	if (legacyEngineId && legacyVoiceId && !(legacyEngineId in voiceIds)) {
+		voiceIds[legacyEngineId] = legacyVoiceId;
+	}
+
+	return voiceIds;
 }
 
-export function normalizeOpenAISpeed(value: unknown): number {
-	return typeof value === 'number' && value >= OPENAI_MIN_SPEED && value <= OPENAI_MAX_SPEED
-		? value
-		: DEFAULT_SETTINGS.openaiSpeed;
+/** 1.1.x stored OpenAI settings as top-level `openai*` fields. */
+function migrateProviderConfigs(raw: RawSettings): unknown {
+	const configs: Record<string, unknown> = isRecord(raw.providerConfigs) ? { ...raw.providerConfigs } : {};
+
+	if (!('openai' in configs)) {
+		const legacy: Record<string, unknown> = {};
+		const fields: [string, unknown][] = [
+			['apiKeySecret', raw.openaiApiKeySecret],
+			['baseUrl', raw.openaiBaseUrl],
+			['model', raw.openaiModel],
+			['instructions', raw.openaiInstructions],
+			['speed', raw.openaiSpeed],
+		];
+		for (const [key, value] of fields) {
+			if (value !== undefined) {
+				legacy[key] = value;
+			}
+		}
+		if (Object.keys(legacy).length > 0) {
+			configs.openai = legacy;
+		}
+	}
+
+	return configs;
 }
 
 export function normalizeMarkerSettings(
-	settings: Partial<Record<keyof SpeakOutSettings, unknown>>,
+	settings: RawSettings,
 ): Pick<SpeakOutSettings, 'enableDataAttributeMarkers' | 'enableLinkMarkers'> {
 	const normalizedSettings = {
-		enableDataAttributeMarkers: getBooleanSetting(
+		enableDataAttributeMarkers: getBoolean(
 			settings.enableDataAttributeMarkers,
 			DEFAULT_SETTINGS.enableDataAttributeMarkers,
 		),
-		enableLinkMarkers: getBooleanSetting(
+		enableLinkMarkers: getBoolean(
 			settings.enableLinkMarkers,
 			DEFAULT_SETTINGS.enableLinkMarkers,
 		),
@@ -89,60 +130,11 @@ export function normalizeMarkerSettings(
 	return normalizedSettings;
 }
 
-export function getVoiceSelectionValue(settings: SpeakOutSettings): string {
-	if (!settings.voiceEngineId || !settings.voiceId) {
-		return '';
-	}
-
-	return JSON.stringify([settings.voiceEngineId, settings.voiceId]);
+function getBoolean(value: unknown, fallback: boolean): boolean {
+	return typeof value === 'boolean' ? value : fallback;
 }
 
-export function parseVoiceSelectionValue(
-	value: string,
-): Pick<SpeakOutSettings, 'voiceEngineId' | 'voiceId'> {
-	if (!value) {
-		return {
-			voiceEngineId: '',
-			voiceId: '',
-		};
-	}
-
-	try {
-		const parsedValue = JSON.parse(value) as unknown;
-		if (
-			Array.isArray(parsedValue) &&
-			typeof parsedValue[0] === 'string' &&
-			typeof parsedValue[1] === 'string'
-		) {
-			return {
-				voiceEngineId: parsedValue[0],
-				voiceId: parsedValue[1],
-			};
-		}
-	} catch {
-		// Fall through to reset invalid persisted UI values.
-	}
-
-	return {
-		voiceEngineId: '',
-		voiceId: '',
-	};
-}
-
-export function getVoiceOptionValue(engineId: string, voiceId: string): string {
-	return JSON.stringify([engineId, voiceId]);
-}
-
-function isSettingsRecord(
-	data: unknown,
-): data is Partial<Record<keyof SpeakOutSettings, unknown>> {
-	return typeof data === 'object' && data !== null;
-}
-
-function getStringSetting(value: unknown): string {
+function getString(value: unknown): string {
 	return typeof value === 'string' ? value : '';
 }
 
-function getBooleanSetting(value: unknown, fallback: boolean): boolean {
-	return typeof value === 'boolean' ? value : fallback;
-}

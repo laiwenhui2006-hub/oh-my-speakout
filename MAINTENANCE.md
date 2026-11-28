@@ -1,50 +1,66 @@
-# Speak Out (OpenAI) 维护说明
+# Oh My Speakout 维护说明
 
-本仓库是 [landyking/speak-out-plugin-for-obsidian](https://github.com/landyking/speak-out-plugin-for-obsidian)（MIT）的本地分支，基于上游 tag `1.0.3`（`cca8107`），新增 OpenAI 语音引擎，原有的系统语音（Web Speech）引擎保留，并作为 OpenAI 失败时的兜底。
+Oh My Speakout 是独立的 Obsidian 插件（MIT），从 [landyking/speak-out-plugin-for-obsidian](https://github.com/landyking/speak-out-plugin-for-obsidian)（Speak Out，BSD-3-Clause）tag `1.0.3`（`cca8107`）开发而来，保留了其 `[文字](speak:…)` 与 `data-speak-out` 标记语法；播放层、高亮、编辑器命令、语音服务与缓存是在此基础上重写或新增的。开发期间曾以 `speakout-openai`（显示名 Speak Out (OpenAI)，1.1.0–1.2.0）部署；改为独立项目后版本从 1.0.0 重新起算。
 
 | 项 | 值 |
 |---|---|
-| 源码 | `oh-my-speakout`，分支 `main` |
-| 上游 remote | `upstream` → `https://github.com/landyking/speak-out-plugin-for-obsidian.git` |
-| 插件 ID / 名称 | `speakout-openai` / `Speak Out (OpenAI)`（与上游 `speakout` 不同，避免社区插件更新覆盖） |
-| 版本 | `1.1.0`，`minAppVersion` `1.11.4`（SecretStorage 从该版本起提供） |
-| 部署位置 | `<库>/.obsidian/plugins/speakout-openai/` |
+| 源码 | `oh-my-speakout`，分支 `main`（保留了 Speak Out 的提交历史） |
+| 来源项目 remote | `upstream` → `https://github.com/landyking/speak-out-plugin-for-obsidian.git`（只作参考） |
+| 插件 ID / 名称 | `oh-my-speakout` / `Oh My Speakout` |
+| 版本 | `1.0.0`，`minAppVersion` `1.11.4`（SecretStorage 从该版本起提供） |
+| 许可证 | MIT（`LICENSE`）；来源项目的 BSD-3-Clause 声明与 Aloud TTS 的 MIT 声明保留在 `THIRD_PARTY_NOTICES.md`，发布时必须一起分发 |
+| 部署位置 | `<库>/.obsidian/plugins/oh-my-speakout/`；旧的 `plugins/speakout-openai/` 已停用，作为备份保留 |
+| 第三方代码 | 语音服务请求代码改编自 [Aloud TTS](https://github.com/adrianlyjak/obsidian-aloud-tts)（MIT，v0.15.1，`0bd97a4`），见 `THIRD_PARTY_NOTICES.md` 和各文件头注释 |
 
-## 改动范围
+## 模块
 
-| 文件 | 作用 |
+| 目录 / 文件 | 作用 |
 |---|---|
-| `src/speech-engine/openai.ts` | `OpenAISpeechEngine`：查缓存 → 请求 `POST {baseUrl}/audio/speech` → 写缓存 → 播放；失败时转交系统语音 |
-| `src/speech-engine/openai-cache.ts` | 缓存键计算与 `tts-cache/` 目录读写、统计、清空 |
-| `src/speech-engine.ts` | 注册 `openai` 引擎，注入依赖 `SpeechEngineDeps` |
-| `src/speech.ts` | `SpeechService` 接收引擎依赖；请求语言直接取标记语言或默认语言 |
-| `src/speech-engine/browser.ts` | 选中音色在本机不存在时仍按标记语言朗读（跨设备同步设置时避免无声） |
-| `src/settings.ts` | 新增 `openaiApiKeySecret`、`openaiBaseUrl`、`openaiModel`、`openaiInstructions`、`openaiSpeed` 及规范化 |
-| `src/settings-tab.ts`、`src/settings-tab-openai.ts` | 选中 OpenAI 引擎时显示的设置区 |
-| `src/main.ts` | 创建缓存目录对象、从 SecretStorage 取 key、把依赖传给服务与设置页 |
-| `manifest.json`、`versions.json`、`package*.json` | 插件 ID 与版本 |
+| `src/main.ts` | 生命周期：加载设置，创建缓存、合成器工厂、播放器，注册 UI、淘汰任务和设置页 |
+| `src/settings.ts` | 设置结构 `SpeakOutSettings`、默认值、`speakout-openai` 1.1.x 设置迁移 |
+| `src/settings-tab.ts` | 设置页骨架；各分区由 `providers/`、`playback/`、`cache/` 的 `render*Settings` 渲染 |
+| `src/playback/` | 播放器 `SpeakOutPlayer`（分句、预取下一句、暂停 / 跳句、单句范围播放、失败转系统语音）、Markdown → 朗读文本及偏移映射、分句与按位置取句、CM6 高亮与 Live Preview 按钮、阅读视图标记按钮与点句播放、句子菜单、选区转标记（`mark-selection.ts`，禁止嵌套）、命令与状态栏、系统语音列表 |
+| `src/providers/` | 9 个语音服务（`openai`、`openai-compatible`、`gemini`、`elevenlabs`、`azure`、`polly`、`minimax`、`fish`、`hume`）、注册表与配置规范化、合成器（缓存 → 请求 → 写缓存，同键并发合并）、引擎设置 UI |
+| `src/cache/` | `VaultAudioCache`（库内音频缓存与每设备访问记录）、定时淘汰、缓存设置 UI |
+| `test/acceptance/` | 集成方写的验收测试，固定各模块对外合同；`test/<模块>/` 为各模块自己的测试 |
 
 ## 工作方式
 
-1. 点击朗读按钮 → `SpeechService.speak` → 当前引擎为 `openai` 时进入 `OpenAISpeechEngine.speak`。
-2. 计算缓存键：对 `['v1', 'mp3', model, voice, instructions, speed, text]` 的 JSON 做 SHA-256。不含 base URL 和 API key。
-3. 命中 `<插件目录>/tts-cache/<key>.mp3` → 直接用 `adapter.getResourcePath` 播放，**不发请求，也不需要 API key**。
-4. 未命中 → 检查文本长度（≤ 4096 个字符）和 API key → `requestUrl` 请求（同一键的并发请求合并为一次）→ 校验 `Content-Type` 为音频且非空 → 先写 `.tmp` 再改名为正式文件 → 播放。
-5. 任一步失败（无 key 且无缓存、超长、HTTP/网络错误、非音频响应、播放失败）→ 弹出 Notice “OpenAI speech failed (…). Using system voice.”，再用系统语音按标记语言（或默认语言）朗读。
-6. 连续点击时只播放最后一次；被取代的请求结果仍会写入缓存。
+1. 触发：命令 **Speak note** / **Speak selection**、编辑器右键菜单、阅读视图与 Live Preview 的标记按钮。编辑器内整篇、选区和 Live Preview 标记都先经 `toSpeechText` 去掉 Markdown 语法，并保留每个字符在原文中的偏移，用于高亮。
+2. 分句：`splitSentences` 用 `Intl.Segmenter` 按句切分（。！？.!? 断句，逗号不断），超过引擎单次上限的句子再按空白切开。
+3. 标记：**Mark selection for speech**（命令与右键菜单）把单行选区包成 `[文字](speak:)`。选区与已有标记、其他链接 / wikilink / 图片、`data-speak-out` 元素、行内代码或代码块有重叠，或含 `[`/`]`、跨行时拒绝（右键菜单不显示该项，命令弹 Notice）。
+4. 单句播放：阅读视图点标记文字中的某句只播该句（`caretRangeFromPoint` 定位）；阅读视图和 Live Preview 右键喇叭按钮弹出 **Play all** 与各句菜单。播放器以 `range` 只播该范围内的分段，此时跳过整段旧缓存查找。
+5. 播放：
+   - 系统语音：逐句 `speechSynthesis.speak`。
+   - 远程引擎：每句一次 `load()`，播放当前句时预取下一句。
+   - 标记段落先用整段文字查缓存，命中就整段播放，所以 `speakout-openai` 1.1.x 生成的整段 OpenAI 缓存仍然可用。
+6. 失败：远程合成或播放失败时，弹一次 Notice “Speech failed (…). Using system voice.”，剩余句子改用系统语音。
+7. 高亮：编辑器（源码 / Live Preview）用 CM6 mark decoration；阅读视图只对标记段落用 CSS Custom Highlight API。播放中编辑该笔记会停止播放。
 
-缓存随 `.obsidian` 同步，所以一台设备上生成过的音频在其他设备上可直接播放。播放失败时不自动删除缓存文件（文件可能正在同步）；需要时在设置页点 **Clear cache**，或直接删除 `tts-cache/` 目录。
+## 缓存与淘汰
+
+- 位置：`<插件目录>/tts-cache/<key>.mp3|wav`，随 `.obsidian` 由库的同步工具同步。
+- 缓存键：SHA-256(JSON(parts))。
+  - 送入引擎和计算键之前，文本先做 NFC 规范化、空白折叠为单个空格并去首尾空白（`normalizeSpeechText`），所以同一句话无论来自哪篇笔记、哪个标记或选区，都指向同一个文件。
+  - OpenAI 保持 `speakout-openai` 1.1.x 的 `['v1','mp3',model,voice,instructions,speed,text]`，旧缓存继续命中（整段旧缓存查找用原文，不做规范化）。
+  - 其他服务用 `['v2', providerId, …影响音频的设置, voice, text]`；Azure 额外包含语言，所以同一句话用不同语言标记时是不同文件。
+  - 键里不含 API key。
+- 访问记录：每台设备只写自己的 `tts-cache/access/<deviceId>.json`，所以同步不会冲突。
+  - `deviceId` 存在 Obsidian 本地存储（`app.saveLocalStorage`），不同步。
+  - 播放时只记录到内存，最多 60 秒后写盘；插件卸载时也会写盘。
+- 淘汰：启动约 5 秒后执行一次，之后每 6 小时一次。
+  - 某条音频的最后使用时间 = max(文件 mtime, 所有设备的访问记录)。
+  - 超过 **Remove audio unused for (days)**（默认 20，0 = 不淘汰）就删除；同时清理超过 1 天的 `.tmp`。
+  - 任一设备的访问记录损坏时，本轮不删除音频。
+  - 另一台设备最近 1 分钟内的播放，或尚未同步过来的播放，看不到；按天计的阈值下影响可以忽略。
 
 ## 设置与 API key
 
-设置 → Speak Out (OpenAI)：
+**Speech engine** 选择引擎后，下方出现该服务的设置项（由各 provider 的 `fields` 声明，统一渲染）。
 
-1. **Speech engine** 选 `OpenAI`。
-2. **OpenAI API key**：选择或新建一个 Obsidian secret（例如 `openai`）。`data.json` 只保存 secret 名称；key 本身保存在每台设备的本地安全存储中，**不同步**。每台设备需各自新建**同名** secret 并填入 key。
-3. **OpenAI base URL**：默认 `https://api.openai.com/v1`；可改为任何兼容 `/audio/speech` 的服务或代理。
-4. **OpenAI model**：下拉选择 `gpt-4o-mini-tts`（默认）、`gpt-4o-mini-tts-2025-12-15`、`tts-1`、`tts-1-hd`，或选 `Custom` 后手动输入模型名（用于兼容服务）。列表来自 `src/speech-engine/openai.ts` 的 `OPENAI_SPEECH_MODELS`，对应 OpenAI API 参考中的 `SpeechModel`（2026-11-28 核对）；OpenAI 新增或下线模型时改这里。`tts-1` 系列不支持 instructions。
-5. **Voice**：13 个内置音色，`System default` 即 `alloy`。
-6. **OpenAI voice instructions**、**OpenAI speed**（0.25–4）。修改 model、voice、instructions 或 speed 都会产生新的缓存条目。
+- API key 类字段使用 Obsidian secret storage：`data.json` 只保存 secret 名称；key 本身保存在每台设备本地，**不同步**。每台设备需各自新建**同名** secret。
+- 旧版本的 `openaiApiKeySecret`、`openaiBaseUrl`、`openaiModel`、`openaiInstructions`、`openaiSpeed`、`voiceId` 在首次加载时迁移到 `providerConfigs.openai` 和 `voiceIds.openai`。
+- 有在线音色列表的服务（ElevenLabs、Azure、Polly、Hume、Fish）在设置页打开时请求一次，结果在本次会话内缓存；**Refresh** 重新获取。
 
 ## 构建与部署
 
@@ -53,41 +69,47 @@ cd oh-my-speakout
 npm ci            # 首次或依赖变化后
 npm run build     # tsc 类型检查 + esbuild 生成 main.js
 npm run lint      # eslint（含 eslint-plugin-obsidianmd）
+npm test          # vitest，不发网络请求
 
-PLUGIN=<库>/.obsidian/plugins/speakout-openai
+PLUGIN=<库>/.obsidian/plugins/oh-my-speakout
 mkdir -p "$PLUGIN"
 cp main.js manifest.json styles.css "$PLUGIN"/
 ```
 
 部署后在 Obsidian 中关闭再开启插件（或重启 Obsidian）。不要复制 `data.json`，也不要覆盖 `tts-cache/`。其他设备通过同步收到文件后，同样需要重启 Obsidian 或重新开关插件。
 
-## 跟进上游
+## 参考来源项目
+
+本项目不再跟随上游合并。需要参考 Speak Out 的新改动时：
 
 ```bash
 git fetch upstream --tags
-git log --oneline main..upstream/main      # 查看上游新提交
-git rebase upstream/main                   # 或 git merge upstream/main
-npm ci && npm run build && npm run lint
+git log --oneline main..upstream/main      # 查看来源项目新提交
 ```
 
-冲突最可能出现在 `src/speech.ts`、`src/speech-engine.ts`、`src/settings.ts`、`src/settings-tab.ts`、`manifest.json`。合并时保持插件 ID `speakout-openai`，版本号在上游版本之上递增（SemVer），并同步更新 `versions.json`、`package.json`、`package-lock.json`。
+有用的修复按需手工移植到 `src/`（播放相关在 `src/playback/`），保留 `THIRD_PARTY_NOTICES.md` 中的来源声明；版本号按本项目的 SemVer 递增，并同步 `manifest.json`、`versions.json`、`package.json`、`package-lock.json`。
 
 ## 验证清单
 
-- [ ] `npm run build`、`npm run lint` 均无错误。
-- [ ] 设置页：选择 OpenAI 后出现 API key、base URL、model、instructions、speed、Generated audio cache 六项。
-- [ ] 首次朗读某段文字：发出一次请求，`tts-cache/` 新增一个 `.mp3`。
-- [ ] 再次朗读同一段文字：不发请求，直接播放缓存（可以断网或删除 API key 来确认）。
-- [ ] 无 API key 且无缓存、或 base URL 指向错误地址：出现 Notice，并改用系统语音朗读。
-- [ ] 其他设备：已生成过的段落可直接播放；未生成过的段落需要在该设备上配置同名 secret。
+- [ ] `npm run build`、`npm run lint`（0 error）、`npm test` 均通过。
+- [ ] 编辑器（源码与 Live Preview）：**Speak note** 逐句高亮并滚动；**Speak selection** 只读选区；暂停 / 继续、上一句 / 下一句、停止均生效；播放中编辑笔记会停止。
+- [ ] Live Preview：`[文字](speak:fr-FR)` 后出现喇叭按钮，点按钮或链接朗读，再点停止。
+- [ ] 阅读视图：链接标记和 `data-speak-out` 标记有按钮，按标记语言朗读，并高亮当前句；点标记里的某句只播该句；右键按钮出现 **Play all** 与各句。
+- [ ] 选区右键 **Mark selection for speech** 生成 `[文字](speak:)`；选区在已有标记、链接或代码里时菜单不出现该项。
+- [ ] 同一句话出现在两个地方（如笔记正文和标记里）时，只生成一个缓存文件。
+- [ ] 远程引擎：首次朗读每句发一次请求，`tts-cache/` 新增文件；再次朗读不发请求。无 key 或地址错误时出现一次 Notice 并改用系统语音。
+- [ ] `speakout-openai` 1.1.x 生成的整段缓存在标记段落上仍直接播放。
+- [ ] 缓存：`tts-cache/access/<deviceId>.json` 出现；**Remove unused now**、**Clear cache** 可用。
 
-测试时不要调用真实 OpenAI：可以在本地起一个返回 MP3 的兼容服务，把 base URL 指向 `http://127.0.0.1:<端口>/v1`，测完清空缓存。
+测试时不要调用真实服务：可以在本地起一个返回 MP3 的 OpenAI 兼容服务，选 **OpenAI-compatible**，base URL 填 `http://127.0.0.1:<端口>/v1`，测完清空缓存。
 
 ## 已知风险
 
-- **数据外发与费用**：使用 OpenAI 引擎时，未缓存段落的文字会发送到所配置的 base URL，并按 OpenAI 的价格计费。
-- **模型下线**：据 OpenAI 文档，`tts-1`、`tts-1-hd`、`gpt-4o-mini-tts` 已标为 deprecated，计划 2027-01-06 下线；官方推荐的 Realtime 模型不支持 `/audio/speech`。届时需改用其他兼容服务（修改 base URL / model），或为 Realtime 接口另写引擎。
-- **缓存同步与 git**：`tts-cache/` 位于 `.obsidian/plugins/speakout-openai/` 下，会被库的同步工具同步；库的 `.gitignore` 目前未忽略它，提交库时会带上 MP3 文件。如不需要，可在库的 `.gitignore` 中加入 `.obsidian/plugins/speakout-openai/tts-cache/`。
-- **缓存键不含 base URL**：更换服务后，同参数的旧音频仍会被复用；需要重新生成时先清空缓存。
-- **单段长度**：超过 4096 个字符的段落不分段，直接使用系统语音。
+- **数据外发与费用**：使用远程引擎时，未缓存句子的文字会发送到对应服务并按其价格计费。
+- **OpenAI 模型下线**：据 OpenAI 文档，`tts-1`、`tts-1-hd`、`gpt-4o-mini-tts` 计划于 2027-01-06 下线；官方推荐的 Realtime 模型不支持 `/audio/speech`。届时改用其他服务，或为 Realtime 接口另写 provider。
+- **缓存键不含 base URL（仅 OpenAI）**：为兼容旧缓存，更换 OpenAI base URL 后同参数旧音频仍被复用。OpenAI-compatible 引擎的键包含 base URL。
+- **缓存同步与 git**：`tts-cache/` 会被库的同步工具同步；库的 `.gitignore` 未忽略它，如不需要提交，加入 `.obsidian/plugins/oh-my-speakout/tts-cache/`。
+- **按句请求**：远程引擎每句一次请求，请求数多于整段请求；有并发 / 频率限制的服务可能报错（报错后改用系统语音）。
+- **设备 ID 键名**：`app.saveLocalStorage` 仍用 `speakout-openai-cache-device-id`，迁移后本机沿用原设备 ID 和访问记录；不要改名，否则会新建设备记录。
+- **阅读视图高亮**：整篇和选区朗读在阅读视图无高亮；标记高亮依赖 CSS Custom Highlight API。
 - **Obsidian 版本**：低于 1.11.4 时插件不会加载（SecretStorage 不可用）。

@@ -80,7 +80,8 @@ Select **OpenAI** under **Speech engine** to show these settings:
 
 - **OpenAI API key**: A secret from Obsidian secret storage (Obsidian 1.11.4+). Only the secret name is saved in `data.json`; the key stays on the device and must be created under the same name on every device.
 - **OpenAI base URL**: Defaults to `https://api.openai.com/v1`; any OpenAI-compatible `/audio/speech` endpoint works.
-- **OpenAI model**, **OpenAI voice instructions**, **OpenAI speed**: Passed to `POST /audio/speech`. Instructions are not supported by `tts-1` models.
+- **OpenAI model**: Choose `gpt-4o-mini-tts`, `gpt-4o-mini-tts-2025-12-15`, `tts-1` or `tts-1-hd`, or choose **Custom** to type a model name for an OpenAI-compatible service.
+- **OpenAI voice instructions**, **OpenAI speed**: Passed to `POST /audio/speech`. Instructions are not supported by `tts-1` models.
 - **Voice**: One of the built-in OpenAI voices; **System default** uses `alloy`.
 - **Generated audio cache**: Shows the cache size and clears it.
 

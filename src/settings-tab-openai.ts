@@ -1,9 +1,10 @@
-import { App, Notice, SecretComponent, type Setting } from 'obsidian';
+import { App, Notice, SecretComponent, type Setting, type TextComponent } from 'obsidian';
 import { normalizeOpenAIBaseUrl, type SpeakOutSettings } from './settings';
 import type { SpeakOutSettingDefinition } from './settings-tab';
 import {
 	OPENAI_DEFAULT_BASE_URL,
 	OPENAI_DEFAULT_MODEL,
+	OPENAI_SPEECH_MODELS,
 	OPENAI_MAX_SPEED,
 	OPENAI_MIN_SPEED,
 } from './speech-engine/openai';
@@ -50,15 +51,39 @@ export function getOpenAISettingDefinitions(
 		},
 		{
 			name: 'OpenAI model',
-			desc: `Speech model, for example ${OPENAI_DEFAULT_MODEL}, tts-1 or tts-1-hd.`,
+			desc: 'Speech model. Choose custom to enter a model name for an OpenAI-compatible service.',
 			render: (setting: Setting) => {
-				setting.addText((text) => text
-					.setPlaceholder(OPENAI_DEFAULT_MODEL)
-					.setValue(settings.openaiModel)
-					.onChange(async (value) => {
-						settings.openaiModel = value.trim() || OPENAI_DEFAULT_MODEL;
-						await saveSettings();
-					}));
+				const isCustom = !OPENAI_SPEECH_MODELS.includes(settings.openaiModel);
+				let customInput: TextComponent | undefined;
+				setting.addDropdown((dropdown) => {
+					for (const model of OPENAI_SPEECH_MODELS) {
+						dropdown.addOption(model, model);
+					}
+					dropdown.addOption(CUSTOM_MODEL_OPTION, 'Custom');
+					dropdown
+						.setValue(isCustom ? CUSTOM_MODEL_OPTION : settings.openaiModel)
+						.onChange(async (value) => {
+							const custom = value === CUSTOM_MODEL_OPTION;
+							customInput?.inputEl.toggle(custom);
+							if (custom) {
+								customInput?.inputEl.focus();
+								return;
+							}
+							settings.openaiModel = value;
+							await saveSettings();
+						});
+				});
+				setting.addText((text) => {
+					customInput = text;
+					text
+						.setPlaceholder('Model name')
+						.setValue(isCustom ? settings.openaiModel : '')
+						.onChange(async (value) => {
+							settings.openaiModel = value.trim() || OPENAI_DEFAULT_MODEL;
+							await saveSettings();
+						});
+					text.inputEl.toggle(isCustom);
+				});
 			},
 		},
 		{
@@ -125,3 +150,5 @@ function formatBytes(bytes: number): string {
 
 	return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+const CUSTOM_MODEL_OPTION = '__custom__';

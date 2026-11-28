@@ -42,7 +42,7 @@
 1. **Speech engine** 选 `OpenAI`。
 2. **OpenAI API key**：选择或新建一个 Obsidian secret（例如 `openai`）。`data.json` 只保存 secret 名称；key 本身保存在每台设备的本地安全存储中，**不同步**。每台设备需各自新建**同名** secret 并填入 key。
 3. **OpenAI base URL**：默认 `https://api.openai.com/v1`；可改为任何兼容 `/audio/speech` 的服务或代理。
-4. **OpenAI model**：默认 `gpt-4o-mini-tts`；`tts-1` 系列不支持 instructions。
+4. **OpenAI model**：下拉选择 `gpt-4o-mini-tts`（默认）、`gpt-4o-mini-tts-2025-12-15`、`tts-1`、`tts-1-hd`，或选 `Custom` 后手动输入模型名（用于兼容服务）。列表来自 `src/speech-engine/openai.ts` 的 `OPENAI_SPEECH_MODELS`，对应 OpenAI API 参考中的 `SpeechModel`（2026-11-28 核对）；OpenAI 新增或下线模型时改这里。`tts-1` 系列不支持 instructions。
 5. **Voice**：13 个内置音色，`System default` 即 `alloy`。
 6. **OpenAI voice instructions**、**OpenAI speed**（0.25–4）。修改 model、voice、instructions 或 speed 都会产生新的缓存条目。
 

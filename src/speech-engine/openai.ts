@@ -16,6 +16,13 @@ import {
 export const OPENAI_ENGINE_ID = 'openai';
 export const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const OPENAI_DEFAULT_MODEL = 'gpt-4o-mini-tts';
+/** `SpeechModel` values accepted by `POST /audio/speech` (OpenAI API reference, checked 2026-11-28). */
+export const OPENAI_SPEECH_MODELS: readonly string[] = [
+	'gpt-4o-mini-tts',
+	'gpt-4o-mini-tts-2025-12-15',
+	'tts-1',
+	'tts-1-hd',
+];
 export const OPENAI_DEFAULT_VOICE = 'alloy';
 /** Documented `input` limit of `POST /audio/speech`. */
 export const OPENAI_MAX_INPUT_CHARS = 4096;

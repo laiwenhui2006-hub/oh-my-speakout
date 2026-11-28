@@ -1,15 +1,15 @@
 # Oh My Speakout 维护说明
 
-Oh My Speakout 是独立的 Obsidian 插件（MIT），从 [landyking/speak-out-plugin-for-obsidian](https://github.com/landyking/speak-out-plugin-for-obsidian)（Speak Out，BSD-3-Clause）tag `1.0.3`（`cca8107`）开发而来，保留了其 `[文字](speak:…)` 与 `data-speak-out` 标记语法；播放层、高亮、编辑器命令、语音服务与缓存是在此基础上重写或新增的。开发期间曾以 `speakout-openai`（显示名 Speak Out (OpenAI)，1.1.0–1.2.0）部署；改为独立项目后版本从 1.0.0 重新起算。
+Oh My Speakout 是独立的 Obsidian 插件（MIT），从 [landyking/speak-out-plugin-for-obsidian](https://github.com/landyking/speak-out-plugin-for-obsidian)（Speak Out，BSD-3-Clause）tag `1.0.3`（`cca8107`）开发而来，保留了其 `[文字](speak:…)` 与 `data-speak-out` 标记语法；播放层、高亮、编辑器命令、语音服务与缓存是在此基础上重写或新增的。开发期间曾以 ID `speakout-openai`（显示名 Speak Out (OpenAI)，1.1.0–1.2.0）使用；改为独立项目后版本从 1.0.0 重新起算。
 
 | 项 | 值 |
 |---|---|
-| 源码 | `oh-my-speakout`，分支 `main`（保留了 Speak Out 的提交历史） |
+| 源码 | https://github.com/laiwenhui2006-hub/oh-my-speakout ，分支 `main`（保留了 Speak Out 的提交历史） |
 | 来源项目 remote | `upstream` → `https://github.com/landyking/speak-out-plugin-for-obsidian.git`（只作参考） |
 | 插件 ID / 名称 | `oh-my-speakout` / `Oh My Speakout` |
 | 版本 | `1.0.0`，`minAppVersion` `1.11.4`（SecretStorage 从该版本起提供） |
 | 许可证 | MIT（`LICENSE`）；来源项目的 BSD-3-Clause 声明与 Aloud TTS 的 MIT 声明保留在 `THIRD_PARTY_NOTICES.md`，发布时必须一起分发 |
-| 部署位置 | `<库>/.obsidian/plugins/oh-my-speakout/`；旧的 `plugins/speakout-openai/` 已停用，作为备份保留 |
+| 安装位置 | `<库>/.obsidian/plugins/oh-my-speakout/` |
 | 第三方代码 | 语音服务请求代码改编自 [Aloud TTS](https://github.com/adrianlyjak/obsidian-aloud-tts)（MIT，v0.15.1，`0bd97a4`），见 `THIRD_PARTY_NOTICES.md` 和各文件头注释 |
 
 ## 模块
@@ -39,7 +39,7 @@ Oh My Speakout 是独立的 Obsidian 插件（MIT），从 [landyking/speak-out-
 
 ## 缓存与淘汰
 
-- 位置：`<插件目录>/tts-cache/<key>.mp3|wav`，随 `.obsidian` 由库的同步工具同步。
+- 位置：`<插件目录>/tts-cache/<key>.mp3|wav`。库在多台设备间同步时，缓存随 `.obsidian` 一起同步，一台设备生成的音频其他设备可直接播放。
 - 缓存键：SHA-256(JSON(parts))。
   - 送入引擎和计算键之前，文本先做 NFC 规范化、空白折叠为单个空格并去首尾空白（`normalizeSpeechText`），所以同一句话无论来自哪篇笔记、哪个标记或选区，都指向同一个文件。
   - OpenAI 保持 `speakout-openai` 1.1.x 的 `['v1','mp3',model,voice,instructions,speed,text]`，旧缓存继续命中（整段旧缓存查找用原文，不做规范化）。
@@ -71,12 +71,18 @@ npm run build     # tsc 类型检查 + esbuild 生成 main.js
 npm run lint      # eslint（含 eslint-plugin-obsidianmd）
 npm test          # vitest，不发网络请求
 
-PLUGIN=<库>/.obsidian/plugins/oh-my-speakout
+PLUGIN="<库>/.obsidian/plugins/oh-my-speakout"
 mkdir -p "$PLUGIN"
 cp main.js manifest.json styles.css "$PLUGIN"/
 ```
 
 部署后在 Obsidian 中关闭再开启插件（或重启 Obsidian）。不要复制 `data.json`，也不要覆盖 `tts-cache/`。其他设备通过同步收到文件后，同样需要重启 Obsidian 或重新开关插件。
+
+## 发布
+
+1. 按 SemVer 更新 `manifest.json`、`versions.json`、`package.json`、`package-lock.json` 的版本号（可用 `npm version <x.y.z>`，`version-bump.mjs` 会同步 manifest 与 versions）。
+2. `npm run build && npm run lint && npm test`。
+3. 创建与版本号完全相同的 tag（不加 `v`）和 GitHub release，附上 `main.js`、`manifest.json`、`styles.css` 三个文件。
 
 ## 参考来源项目
 
@@ -108,8 +114,8 @@ git log --oneline main..upstream/main      # 查看来源项目新提交
 - **数据外发与费用**：使用远程引擎时，未缓存句子的文字会发送到对应服务并按其价格计费。
 - **OpenAI 模型下线**：据 OpenAI 文档，`tts-1`、`tts-1-hd`、`gpt-4o-mini-tts` 计划于 2027-01-06 下线；官方推荐的 Realtime 模型不支持 `/audio/speech`。届时改用其他服务，或为 Realtime 接口另写 provider。
 - **缓存键不含 base URL（仅 OpenAI）**：为兼容旧缓存，更换 OpenAI base URL 后同参数旧音频仍被复用。OpenAI-compatible 引擎的键包含 base URL。
-- **缓存同步与 git**：`tts-cache/` 会被库的同步工具同步；库的 `.gitignore` 未忽略它，如不需要提交，加入 `.obsidian/plugins/oh-my-speakout/tts-cache/`。
+- **缓存同步与 git**：`tts-cache/` 在库内，会被库的同步工具同步；如果库用 git 管理且不想提交音频，把 `.obsidian/plugins/oh-my-speakout/tts-cache/` 加入 `.gitignore`。
 - **按句请求**：远程引擎每句一次请求，请求数多于整段请求；有并发 / 频率限制的服务可能报错（报错后改用系统语音）。
-- **设备 ID 键名**：`app.saveLocalStorage` 仍用 `speakout-openai-cache-device-id`，迁移后本机沿用原设备 ID 和访问记录；不要改名，否则会新建设备记录。
+- **设备 ID 键名**：`app.saveLocalStorage` 仍用 `speakout-openai-cache-device-id`，从 `speakout-openai` 迁移过来的设备沿用原设备 ID 和访问记录；不要改名，否则会新建设备记录。
 - **阅读视图高亮**：整篇和选区朗读在阅读视图无高亮；标记高亮依赖 CSS Custom Highlight API。
 - **Obsidian 版本**：低于 1.11.4 时插件不会加载（SecretStorage 不可用）。
